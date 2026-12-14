@@ -16,7 +16,7 @@ object Reglas {
 
     /** Último fichaje vigente del día (por hora), o null si no hay. */
     fun ultimoFichajeVigente(fichajesDelDia: List<Fichaje>): Fichaje? =
-        fichajesDelDia.filter { !it.anulado }.maxByOrNull { it.hora }
+        fichajesDelDia.filter { it.vigente }.maxByOrNull { it.hora }
 
     /** Si el último fichaje vigente es una entrada, toca salida; si no, entrada. */
     fun siguienteTipo(fichajesDelDia: List<Fichaje>): TipoFichaje =
@@ -109,7 +109,7 @@ object Reglas {
             }
         }
         val tipo = siguienteTipo(fichajesDelDia)
-        val vigentes = fichajesDelDia.filter { !it.anulado }.map { it.hora to it.tipo }
+        val vigentes = fichajesDelDia.filter { it.vigente }.map { it.hora to it.tipo }
         errorDeSecuencia(vigentes + (hora to tipo))?.let { return ControlFichaje.Rechazado(it) }
 
         val tolerancia = evaluarTolerancia(horariosDelDia, tipo, hora, toleranciaMinutos)
@@ -149,9 +149,10 @@ object Reglas {
     /** Por qué el empleado no puede anular el fichaje, o null si puede. */
     fun impedimentoParaAnular(f: Fichaje, fichajesDelDia: List<Fichaje>, ahora: OffsetDateTime, plazoMinutos: Int): String? =
         when {
+            f.rechazado -> "El servidor no aceptó este fichaje: no cuenta en la hoja."
             f.anulado -> "El fichaje ya está anulado."
             f.delEncargado -> "Lo cargó el encargado: solo él puede corregirlo."
-            !dentroDelPlazo(f.registradoEn, f.anulado, ahora, plazoMinutos) ->
+            !dentroDelPlazo(f.registradoEn, !f.vigente, ahora, plazoMinutos) ->
                 "Pasó el plazo de $plazoMinutos minutos para anularlo."
             ultimoFichajeVigente(fichajesDelDia)?.id != f.id -> "Solo se puede anular el último fichaje del día."
             else -> null
@@ -162,9 +163,10 @@ object Reglas {
 
     /** Por qué el empleado no puede modificar ni anular el retiro, o null si puede. */
     fun impedimentoParaCambiarRetiro(r: Retiro, ahora: OffsetDateTime, plazoMinutos: Int): String? = when {
+        r.rechazado -> "El servidor no aceptó este retiro: no cuenta en la hoja."
         r.anulado -> "El retiro ya está anulado."
         r.delEncargado -> "Lo cargó el encargado: solo él puede corregirlo."
-        !dentroDelPlazo(r.registradoEn, r.anulado, ahora, plazoMinutos) ->
+        !dentroDelPlazo(r.registradoEn, !r.vigente, ahora, plazoMinutos) ->
             "Pasó el plazo de $plazoMinutos minutos para cambiarlo. Pedile al encargado que lo corrija."
         else -> null
     }
@@ -172,7 +174,7 @@ object Reglas {
     /** Unidades vigentes del producto ya retiradas en la fecha (sin contar [excluirRetiroId]). */
     fun yaRetirado(productoId: String, retiros: List<Retiro>, fecha: LocalDate, excluirRetiroId: String? = null): Int =
         retiros
-            .filter { it.fecha == fecha && it.productoId == productoId && !it.anulado && it.id != excluirRetiroId }
+            .filter { it.fecha == fecha && it.productoId == productoId && it.vigente && it.id != excluirRetiroId }
             .sumOf { it.cantidad }
 
     /** Resultado de controlar un retiro nuevo o modificado al tocar Aceptar. */

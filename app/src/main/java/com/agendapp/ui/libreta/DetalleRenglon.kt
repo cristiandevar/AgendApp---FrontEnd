@@ -76,7 +76,7 @@ private fun DetalleFichaje(
     // Se usa la versión actual del fichaje (pudo cambiar con el popup abierto).
     val actual = delDia.firstOrNull { it.id == fichaje.id } ?: fichaje
     val impedimento = Reglas.impedimentoParaAnular(actual, delDia, ahora, datos.plazoMinutos)
-    val enPlazo = !actual.delEncargado && Reglas.dentroDelPlazo(actual.registradoEn, actual.anulado, ahora, datos.plazoMinutos)
+    val enPlazo = !actual.delEncargado && Reglas.dentroDelPlazo(actual.registradoEn, !actual.vigente, ahora, datos.plazoMinutos)
     var confirmando by remember { mutableStateOf(false) }
     val nombre = if (actual.tipo == TipoFichaje.ENTRADA) "entrada" else "salida"
 
@@ -267,6 +267,10 @@ private fun contenido(r: Renglon): Pair<String, List<Pair<String, String>>> = wh
         }
         val fichaje = r.fichaje
         when {
+            r.rechazado -> {
+                add("Estado" to "Rechazado por el servidor (no cuenta)")
+                r.motivoRechazo?.takeIf { it.isNotBlank() }?.let { add("Motivo" to it) }
+            }
             r.anulado -> add("Estado" to "Anulado")
             fichaje != null && fichaje.delEncargado -> add("Estado" to "Cargado por el encargado")
             r.corregido -> add("Estado" to "Corregido por el encargado")

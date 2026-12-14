@@ -37,6 +37,9 @@ sealed interface Renglon {
         val anulado: Boolean,
         val corregido: Boolean,
         val pendiente: Boolean,
+        /** Rechazado por el servidor al sincronizar: se muestra en rojo con el motivo y no cuenta. */
+        val rechazado: Boolean = false,
+        val motivoRechazo: String? = null,
         val fichaje: Fichaje? = null,
         val retiro: Retiro? = null,
         val pago: Pago? = null,
@@ -78,8 +81,9 @@ object ArmadoHoja {
                 add(
                     Renglon.Evento(
                         id = f.id, hora = f.hora, tipo = tipo, detalle = f.motivo,
-                        monto = if (f.anulado) null else ganadoSalida[f.id],
+                        monto = if (f.vigente) ganadoSalida[f.id] else null,
                         anulado = f.anulado, corregido = f.corregido || f.delEncargado, pendiente = f.pendiente,
+                        rechazado = f.rechazado, motivoRechazo = f.motivoRechazo,
                         fichaje = f, horarioEsperado = referencia,
                     )
                 )
@@ -91,6 +95,7 @@ object ArmadoHoja {
                         detalle = "${r.cantidad} × ${r.productoNombre}",
                         monto = r.subtotal.negate(),
                         anulado = r.anulado, corregido = r.corregido || r.delEncargado, pendiente = r.pendiente,
+                        rechazado = r.rechazado, motivoRechazo = r.motivoRechazo,
                         retiro = r,
                     )
                 )

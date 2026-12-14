@@ -94,6 +94,14 @@ interface FichajeDao {
 
     @Query("DELETE FROM fichajes WHERE id LIKE 'demo-%'")
     suspend fun borrarEjemplo()
+
+    /** El servidor aceptó todas sus operaciones. */
+    @Query("UPDATE fichajes SET pendiente = 0 WHERE id = :id")
+    suspend fun marcarSincronizado(id: String)
+
+    /** El servidor rechazó el alta: queda a la vista con el motivo, sin contar. */
+    @Query("UPDATE fichajes SET rechazado = 1, motivoRechazo = :motivo, pendiente = 0 WHERE id = :id")
+    suspend fun marcarRechazado(id: String, motivo: String)
 }
 
 @Dao
@@ -118,6 +126,14 @@ interface RetiroDao {
 
     @Query("DELETE FROM retiros WHERE id LIKE 'demo-%'")
     suspend fun borrarEjemplo()
+
+    /** El servidor aceptó todas sus operaciones. */
+    @Query("UPDATE retiros SET pendiente = 0 WHERE id = :id")
+    suspend fun marcarSincronizado(id: String)
+
+    /** El servidor rechazó el alta: queda a la vista con el motivo, sin contar. */
+    @Query("UPDATE retiros SET rechazado = 1, motivoRechazo = :motivo, pendiente = 0 WHERE id = :id")
+    suspend fun marcarRechazado(id: String, motivo: String)
 }
 
 @Dao
@@ -130,4 +146,30 @@ interface PagoDao {
 
     @Query("DELETE FROM pagos WHERE id LIKE 'demo-%'")
     suspend fun borrarEjemplo()
+}
+
+@Dao
+interface OperacionDao {
+    @Insert
+    suspend fun insertar(item: OperacionEntity)
+
+    /** Operaciones del empleado, en el orden en que las hizo. */
+    @Query("SELECT * FROM operaciones WHERE empleadoId = :empleadoId ORDER BY orden")
+    suspend fun deEmpleado(empleadoId: Int): List<OperacionEntity>
+
+    @Query("SELECT COUNT(*) FROM operaciones WHERE empleadoId = :empleadoId")
+    fun observarCantidad(empleadoId: Int): Flow<Int>
+
+    @Query("DELETE FROM operaciones WHERE idOperacion = :idOperacion")
+    suspend fun borrar(idOperacion: String)
+
+    @Query("DELETE FROM operaciones WHERE entidadId = :entidadId")
+    suspend fun borrarDeEntidad(entidadId: String)
+
+    @Query("SELECT COUNT(*) FROM operaciones WHERE entidadId = :entidadId")
+    suspend fun contarDeEntidad(entidadId: String): Int
+
+    /** Movimientos con cambios que el servidor todavía no aceptó (no se pisan al bajar). */
+    @Query("SELECT DISTINCT entidadId FROM operaciones")
+    suspend fun entidadesConPendientes(): List<String>
 }

@@ -7,6 +7,8 @@ import com.agendapp.data.repo.AuthRepository
 import com.agendapp.data.repo.CatalogoRepository
 import com.agendapp.data.repo.MovimientosRepository
 import com.agendapp.data.session.Usuario
+import com.agendapp.data.sync.ProgramadorSincronizacion
+import com.agendapp.data.sync.SincronizacionRepository
 import com.agendapp.dominio.DatosEmpleado
 import com.agendapp.dominio.ProductoDisponible
 import com.agendapp.dominio.Reglas
@@ -56,6 +58,8 @@ class LibretaViewModel(
     private val catalogo: CatalogoRepository,
     private val movimientos: MovimientosRepository,
     private val auth: AuthRepository,
+    private val sincronizacion: SincronizacionRepository,
+    private val programador: ProgramadorSincronizacion,
 ) : ViewModel() {
 
     private val usuario = MutableStateFlow<Usuario?>(null)
@@ -68,23 +72,47 @@ class LibretaViewModel(
     private val _descarga = MutableStateFlow(EstadoDescargaLibreta())
     val descarga: StateFlow<EstadoDescargaLibreta> = _descarga.asStateFlow()
 
-    fun iniciar(u: Usuario) {
-        usuario.value = u
+    init {
+        // Rechazos que encontró una sincronización en segundo plano: se avisan al volver.
         viewModelScope.launch {
-            // Recién logueado (o base local recreada): descarga el catálogo automáticamente.
-            if (catalogo.ultimaDescarga.first() == null || catalogo.productos.first().isEmpty()) actualizar()
+            sincronizacion.avisos.collect { avisos ->
+                if (avisos.isNotEmpty() && !_descarga.value.descargando) {
+                    _descarga.update { it.copy(mensaje = avisos.joinToString("\n")) }
+                    sincronizacion.avisosVistos()
+                }
+            }
         }
     }
 
+    fun iniciar(u: Usuario) {
+        usuario.value = u
+        programador.iniciarPeriodica()
+        viewModelScope.launch {
+            // Recién logueado (o base local recreada): sincroniza ya, para tener catálogo y movimientos.
+            if (catalogo.ultimaDescarga.first() == null || catalogo.productos.first().isEmpty()) actualizar()
+            else programador.ahora()
+        }
+    }
+
+    /** Botón de actualizar: sincronización completa (sube lo pendiente y baja lo nuevo). */
     fun actualizar() {
-        val u = usuario.value ?: return
+        if (usuario.value == null) return
         if (_descarga.value.descargando) return
         _descarga.update { EstadoDescargaLibreta(descargando = true) }
         viewModelScope.launch {
-            _descarga.value = when (val r = catalogo.descargar(u)) {
-                is Resultado.Exito -> EstadoDescargaLibreta(mensaje = "Datos actualizados.")
+            val r = sincronizacion.sincronizar()
+            val avisos = sincronizacion.avisos.value
+            sincronizacion.avisosVistos()
+            _descarga.value = when (r) {
+                is Resultado.Exito -> EstadoDescargaLibreta(
+                    mensaje = (avisos + "Datos actualizados.").joinToString("\n"),
+                )
                 is Resultado.Error -> EstadoDescargaLibreta(
-                    mensaje = if (r.sinConexion) "Sin conexión: se usan los últimos datos descargados." else r.mensaje,
+                    mensaje = if (r.sinConexion) {
+                        "Sin conexión: lo que registres queda guardado y se envía cuando vuelva la conexión."
+                    } else {
+                        r.mensaje
+                    },
                 )
             }
         }
@@ -114,6 +142,7 @@ class LibretaViewModel(
         when (control) {
             is Reglas.ControlFichaje.Valido -> {
                 movimientos.registrarFichaje(u.id, fecha, control, ahora)
+                programador.ahora()
                 val tipo = if (control.tipo == TipoFichaje.ENTRADA) "Entrada" else "Salida"
                 ResultadoFichaje.Registrado("$tipo registrada a las ${control.hora.format(HH_MM)}.")
             }
@@ -130,6 +159,7 @@ class LibretaViewModel(
         val plazo = datos.value?.plazoMinutos ?: 10
         Reglas.impedimentoParaAnular(f, movimientos.fichajesDelDia(u.id, f.fecha), ahora, plazo)?.let { return it }
         movimientos.anularFichaje(id, ahora)
+        programador.ahora()
         val tipo = if (f.tipo == TipoFichaje.ENTRADA) "Entrada" else "Salida"
         "$tipo de las ${f.hora.format(HH_MM)} anulada."
     }
@@ -162,9 +192,11 @@ class LibretaViewModel(
                         "(${control.precioCosto.multiply(BigDecimal(control.cantidad)).comoPesos()})"
                     if (original == null) {
                         movimientos.registrarRetiro(u.id, fecha, ahora.toLocalTime().truncatedTo(ChronoUnit.MINUTES), control, ahora)
+                        programador.ahora()
                         ResultadoRetiro.Guardado("Retiro registrado: $texto.")
                     } else {
-                        movimientos.modificarRetiro(original.id, control)
+                        movimientos.modificarRetiro(original.id, control, ahora)
+                        programador.ahora()
                         ResultadoRetiro.Guardado("Retiro modificado: $texto.")
                     }
                 }
@@ -179,6 +211,7 @@ class LibretaViewModel(
         val ahora = OffsetDateTime.now()
         Reglas.impedimentoParaCambiarRetiro(r, ahora, datos.value?.plazoMinutos ?: 10)?.let { return it }
         movimientos.anularRetiro(id, ahora)
+        programador.ahora()
         "Retiro anulado: ${r.cantidad} × ${r.productoNombre}."
     }
 
@@ -198,6 +231,7 @@ class LibretaViewModel(
     }
 
     fun cerrarSesion() {
+        programador.detener()
         viewModelScope.launch { auth.cerrarSesion() }
     }
 }

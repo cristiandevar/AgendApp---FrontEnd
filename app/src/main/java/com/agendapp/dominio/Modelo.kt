@@ -21,8 +21,13 @@ data class Fichaje(
     val origen: String = ORIGEN_EMPLEADO,
     val registradoEn: OffsetDateTime? = null,
     val pendiente: Boolean = false,
+    /** El servidor no lo aceptó al sincronizar: queda a la vista con el motivo, pero no cuenta. */
+    val rechazado: Boolean = false,
+    val motivoRechazo: String? = null,
 ) {
     val delEncargado get() = origen == ORIGEN_ENCARGADO
+    /** Cuenta para la hoja: ni anulado ni rechazado por el servidor. */
+    val vigente get() = !anulado && !rechazado
 }
 
 data class Retiro(
@@ -38,9 +43,14 @@ data class Retiro(
     val origen: String = ORIGEN_EMPLEADO,
     val registradoEn: OffsetDateTime? = null,
     val pendiente: Boolean = false,
+    /** El servidor no lo aceptó al sincronizar: queda a la vista con el motivo, pero no cuenta. */
+    val rechazado: Boolean = false,
+    val motivoRechazo: String? = null,
 ) {
     val subtotal: BigDecimal get() = precioCosto.multiply(BigDecimal(cantidad))
     val delEncargado get() = origen == ORIGEN_ENCARGADO
+    /** Cuenta para la hoja: ni anulado ni rechazado por el servidor. */
+    val vigente get() = !anulado && !rechazado
 }
 
 data class Pago(

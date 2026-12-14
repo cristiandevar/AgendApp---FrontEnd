@@ -33,9 +33,9 @@ object Calculos {
 
     fun aMinutos(hora: LocalTime) = hora.hour * 60 + hora.minute
 
-    /** Arma los tramos con los fichajes NO anulados del día (igual que armar_tramos). */
+    /** Arma los tramos con los fichajes vigentes del día (igual que armar_tramos): sin anulados ni rechazados. */
     fun armarTramos(fichajesDelDia: List<Fichaje>): Tramos {
-        val activos = fichajesDelDia.filter { !it.anulado }.sortedBy { it.hora }
+        val activos = fichajesDelDia.filter { it.vigente }.sortedBy { it.hora }
         val tramos = mutableListOf<Tramo>()
         var entrada: Fichaje? = null
         for (f in activos) {
@@ -77,7 +77,7 @@ object Calculos {
     fun dia(datos: DatosEmpleado, fecha: LocalDate): Dia {
         val tramos = armarTramos(datos.fichajes.filter { it.fecha == fecha })
         val ganado = calcularGanado(tramos.minutos, tarifaVigente(datos.tarifas, fecha), multiplicador(datos.feriados, fecha))
-        val retiros = datos.retiros.filter { it.fecha == fecha && !it.anulado }.fold(CERO) { a, r -> a.add(r.subtotal) }
+        val retiros = datos.retiros.filter { it.fecha == fecha && it.vigente }.fold(CERO) { a, r -> a.add(r.subtotal) }
         val pagos = datos.pagos.filter { it.fecha == fecha && !it.anulado }.fold(CERO) { a, p -> a.add(p.monto) }
         return Dia(tramos.minutos, ganado, retiros, pagos, tramos.turnoAbierto)
     }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -198,13 +199,19 @@ private fun FilaSaldo(texto: String, monto: BigDecimal, alTocar: () -> Unit, cur
 
 @Composable
 private fun FilaEvento(e: Renglon.Evento, alTocar: () -> Unit) {
-    val anulado = e.anulado
+    // Anulado: gris y tachado. Rechazado por el servidor: rojo y tachado (no cuenta).
+    val anulado = e.anulado || e.rechazado
     val decoracion = if (anulado) TextDecoration.LineThrough else TextDecoration.None
-    val colorBase = if (anulado) GrisAnulado else MaterialTheme.colorScheme.onSurface
+    val colorTachado = if (e.rechazado) Margen else GrisAnulado
+    val colorBase = if (anulado) colorTachado else MaterialTheme.colorScheme.onSurface
     RenglonBase(alTocar) {
         // Margen: marcas (corregido por el encargado / pendiente de sincronizar).
         Box(Modifier.width(ANCHO_MARGEN), contentAlignment = Alignment.Center) {
             when {
+                e.rechazado -> Icon(
+                    Icons.Filled.Warning, contentDescription = "Rechazado por el servidor",
+                    tint = Margen, modifier = Modifier.size(14.dp),
+                )
                 e.corregido -> Icon(
                     Icons.Filled.Edit, contentDescription = "Cargado o corregido por el encargado",
                     tint = Margen, modifier = Modifier.size(14.dp),
@@ -224,7 +231,7 @@ private fun FilaEvento(e: Renglon.Evento, alTocar: () -> Unit) {
         )
         Text(
             e.detalle, modifier = Modifier.weight(1f).padding(end = 6.dp),
-            style = MaterialTheme.typography.bodyMedium, color = if (anulado) GrisAnulado else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium, color = if (anulado) colorTachado else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textDecoration = decoracion,
         )
         e.monto?.let { monto ->
@@ -235,7 +242,7 @@ private fun FilaEvento(e: Renglon.Evento, alTocar: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 textDecoration = decoracion,
                 color = when {
-                    anulado -> GrisAnulado
+                    anulado -> colorTachado
                     e.tipo == TipoRenglon.RECIBIDO -> VerdeRecibido
                     monto.signum() < 0 -> Margen
                     else -> Tinta
