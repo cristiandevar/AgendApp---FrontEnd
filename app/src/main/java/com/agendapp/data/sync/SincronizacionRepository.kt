@@ -77,7 +77,11 @@ class SincronizacionRepository(
 
     fun avisosVistos() = _avisos.update { emptyList() }
 
-    /** Operaciones del empleado que todavía no aceptó el servidor. */
+    /** Cómo terminó el último intento: null si salió bien (o si todavía no hubo ninguno). */
+    private val _ultimoError = MutableStateFlow<Resultado.Error?>(null)
+    val ultimoError: StateFlow<Resultado.Error?> = _ultimoError.asStateFlow()
+
+    /** Movimientos del empleado con operaciones que el servidor todavía no aceptó. */
     fun pendientes(empleadoId: Int): Flow<Int> = db.operacionDao().observarCantidad(empleadoId)
 
     suspend fun sincronizar(): Resultado<ResumenSync> = candado.withLock {
@@ -85,17 +89,30 @@ class SincronizacionRepository(
         val usuario = sesion.usuario.first()
         if (usuario == null || usuario.esEncargado) return Resultado.Exito(ResumenSync(0, emptyList(), null))
         _sincronizando.value = true
-        try {
-            val subida = subir(usuario)
-            if (subida is Resultado.Error) return subida
-            val s = (subida as Resultado.Exito).valor
-            val bajada = bajar(usuario, completa = s.forzarBajadaCompleta)
-            if (bajada is Resultado.Error) return bajada
-            if (s.rechazos.isNotEmpty()) _avisos.update { it + s.rechazos }
-            Resultado.Exito(ResumenSync(s.enviadas, s.rechazos, s.desfase))
+        val resultado = try {
+            sincronizarComo(usuario)
         } finally {
             _sincronizando.value = false
         }
+        _ultimoError.value = resultado as? Resultado.Error
+        resultado
+    }
+
+    private suspend fun sincronizarComo(usuario: Usuario): Resultado<ResumenSync> {
+        val subida = subir(usuario)
+        if (subida is Resultado.Error) return subida
+        val s = (subida as Resultado.Exito).valor
+        val bajada = bajar(usuario, completa = s.forzarBajadaCompleta)
+        // Lo rechazado ya quedó marcado aunque la bajada falle: se avisa igual.
+        if (s.rechazos.isNotEmpty()) _avisos.update { it + s.rechazos }
+        if (bajada is Resultado.Error) return bajada
+        return Resultado.Exito(ResumenSync(s.enviadas, s.rechazos, s.desfase))
+    }
+
+    /** Al cerrar sesión: el estado mostrado era del usuario que se va. */
+    fun olvidarEstado() {
+        _ultimoError.value = null
+        _avisos.value = emptyList()
     }
 
     // ---------- Subir ----------

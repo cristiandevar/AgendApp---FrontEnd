@@ -52,15 +52,19 @@ ahí, con el mismo caso que en el backend (ver [Dominio](dominio.md#tests)).
 
 ## Cambios en la base local
 
-Room está en la **versión 2** y los esquemas se exportan a `app/schemas/` (se versionan).
+Room está en la **versión 3** y los esquemas se exportan a `app/schemas/` (se versionan).
 
-**Desde la v2, toda migración tiene que ser real**: en los teléfonos hay fichajes y retiros que todavía no
-llegaron al servidor, y una migración destructiva los borraría. Para cambiar una tabla:
+**Toda migración tiene que ser real**: en los teléfonos puede haber fichajes, retiros y operaciones en la
+cola que todavía no llegaron al servidor, y una migración destructiva los borraría. Para cambiar una tabla:
 
 1. Modificá la entidad y subí `version` en `AppDatabase`.
-2. Escribí la `Migration(2, 3)` con el SQL y agregala con `.addMigrations(...)`.
-3. Compilá: Room genera `schemas/…/3.json`, que va en el mismo commit.
-4. Probá instalando **encima** de la versión anterior con datos cargados, no con una instalación limpia.
+2. Escribí la `Migration(3, 4)` con el SQL y agregala con `.addMigrations(...)`. Tomá de modelo
+   `MIGRACION_2_3`: el SQL tiene que coincidir con lo que genera Room (tipos, `NOT NULL`, `DEFAULT` si la
+   entidad lo declara con `@ColumnInfo(defaultValue = …)`, nombres de índices).
+3. Compilá: Room genera `schemas/…/4.json`, que va en el mismo commit. Compará su `createSql` con tu
+   migración.
+4. Probá instalando **encima** de la versión anterior con datos cargados y algo sin enviar, no con una
+   instalación limpia.
 
 Agregar consultas a un DAO no cambia el esquema ni necesita migración.
 
@@ -89,5 +93,7 @@ Las reglas de `dominio/` son copia de `reglas.py` y `calculos.py`. Si una cambia
 - [ ] Se probó en un celular real, incluido **sin conexión** (modo avión).
 - [ ] Si cambió una entidad: hay migración real, esquema exportado y se probó actualizando sobre datos existentes.
 - [ ] Si cambió una regla: está igual en el backend, con el mismo test.
+- [ ] Si cambió lo que se sincroniza: se probó contra el backend (aceptado, rechazado y reenvío) y el admin
+  muestra lo esperado en *Operaciones sincronizadas* (pruebas de origen backend).
 - [ ] Los textos se entienden sin conocer el sistema y dicen qué hacer.
 - [ ] `docs/` refleja el cambio (guía del empleado incluida).

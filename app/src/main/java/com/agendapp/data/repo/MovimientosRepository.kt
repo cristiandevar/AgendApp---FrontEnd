@@ -65,9 +65,6 @@ class MovimientosRepository(private val db: AppDatabase) {
         }
     }
 
-    suspend fun pendientes(empleadoId: Int): Int =
-        db.fichajeDao().contarPendientes(empleadoId) + db.retiroDao().contarPendientes(empleadoId)
-
     // ---------- Fichajes del empleado ----------
 
     /** Fichajes del día leídos directo de la base (no del flujo), para controlar al tocar Aceptar. */

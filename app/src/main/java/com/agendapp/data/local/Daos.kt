@@ -89,9 +89,6 @@ interface FichajeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun guardarTodos(items: List<FichajeEntity>)
 
-    @Query("SELECT COUNT(*) FROM fichajes WHERE empleadoId = :empleadoId AND pendiente = 1")
-    suspend fun contarPendientes(empleadoId: Int): Int
-
     @Query("DELETE FROM fichajes WHERE id LIKE 'demo-%'")
     suspend fun borrarEjemplo()
 
@@ -120,9 +117,6 @@ interface RetiroDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun guardarTodos(items: List<RetiroEntity>)
-
-    @Query("SELECT COUNT(*) FROM retiros WHERE empleadoId = :empleadoId AND pendiente = 1")
-    suspend fun contarPendientes(empleadoId: Int): Int
 
     @Query("DELETE FROM retiros WHERE id LIKE 'demo-%'")
     suspend fun borrarEjemplo()
@@ -157,7 +151,8 @@ interface OperacionDao {
     @Query("SELECT * FROM operaciones WHERE empleadoId = :empleadoId ORDER BY orden")
     suspend fun deEmpleado(empleadoId: Int): List<OperacionEntity>
 
-    @Query("SELECT COUNT(*) FROM operaciones WHERE empleadoId = :empleadoId")
+    /** Movimientos (no operaciones) del empleado con algo sin enviar: un alta y su anulación cuentan uno. */
+    @Query("SELECT COUNT(DISTINCT entidadId) FROM operaciones WHERE empleadoId = :empleadoId")
     fun observarCantidad(empleadoId: Int): Flow<Int>
 
     @Query("DELETE FROM operaciones WHERE idOperacion = :idOperacion")
