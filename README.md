@@ -5,7 +5,8 @@ El backend está en el repositorio **AgendApp - BackEnd**. El plan de fases vive
 
 - Paquete: `com.agendapp`
 - Kotlin + Jetpack Compose + Material 3
-- Room (datos locales, funciona sin conexión), Retrofit + kotlinx.serialization (API), DataStore (sesión)
+- Room (datos locales, funciona sin conexión), Retrofit + kotlinx.serialization (API), DataStore (sesión),
+  WorkManager (sincronización en segundo plano)
 - minSdk 26 · targetSdk 35 · Gradle 8.11.1 · AGP 8.7.3 · Kotlin 2.1.0
 
 ## Abrir y correr (Android Studio)
@@ -38,21 +39,22 @@ app/src/main/java/com/agendapp/
 ├── AgendAppApplication.kt, AppContainer.kt, MainActivity.kt
 ├── data/
 │   ├── remote/   ApiService, DTOs, errores de la API, JWT (interceptor + renovación del token)
-│   ├── local/    Room: catálogo (productos, parámetros, feriados, tarifas, horarios)
-│   │             y movimientos del empleado (fichajes, retiros, pagos)
-│   ├── session/  SessionStore (DataStore): tokens, usuario, última descarga
-│   └── repo/     AuthRepository, CatalogoRepository, MovimientosRepository
+│   ├── local/    Room v3: catálogo (productos, parámetros, feriados, tarifas, horarios),
+│   │             movimientos del empleado (fichajes, retiros, pagos) y cola de operaciones
+│   ├── session/  SessionStore (DataStore): tokens, usuario, última descarga, marca de sincronización
+│   ├── repo/     AuthRepository, CatalogoRepository, MovimientosRepository
+│   └── sync/     SincronizacionRepository (subir/bajar), Operaciones, WorkManager
 ├── dominio/      Kotlin puro: réplica de calculos.py y reglas.py del backend + armado de la hoja
-├── ui/           tema, raíz, login, libreta (empleado: hoja, fichajes, retiros, escáner),
+├── ui/           tema, raíz, login, libreta (empleado: hoja, fichajes, retiros, escáner, sincronización),
 │                 inicio (encargado, provisorio)
 └── util/         formato de pesos, fechas y horas
 ```
 
 ## Tests
 
-`app/src/test` tiene tests unitarios con respuestas reales del backend (errores, DTOs, formato de pesos)
-y los tests del dominio (`dominio/CalculosTest.kt`, `FichajeTest.kt` y `RetiroTest.kt`), con los mismos
-casos y controles que el backend.
+`app/src/test` tiene tests unitarios con respuestas reales del backend (errores, DTOs, sincronización,
+formato de pesos) y los tests del dominio (`dominio/CalculosTest.kt`, `FichajeTest.kt`, `RetiroTest.kt`,
+`RechazadoTest.kt` y `EstadoSyncTest.kt`), con los mismos casos y controles que el backend.
 Se corren desde Android Studio (clic derecho en la carpeta `test` → *Run Tests*) o con `gradlew test`.
 
 **Datos de ejemplo (solo debug):** en la libreta, menú ⋮ → *Cargar datos de ejemplo* agrega movimientos

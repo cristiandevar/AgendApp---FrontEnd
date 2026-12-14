@@ -14,6 +14,14 @@ acá se cuenta cómo están implementadas en la app.
 | `Reglas.kt` | Secuencia de fichajes, tolerancia, plazo, qué se puede anular o cambiar, controles de un fichaje y un retiro nuevos, máximo diario |
 | `Hoja.kt` | `ArmadoHoja.armar()`: arma los renglones de la hoja de un día |
 | `Busqueda.kt` | Búsqueda incremental de productos |
+| `EstadoSync.kt` | Estado de la sincronización que muestra la libreta: texto corto de la franja, color (`Nivel`) y renglones del detalle |
+
+### Vigente, anulado y rechazado
+
+`Fichaje` y `Retiro` tienen `anulado` (lo anuló el empleado o el encargado) y, desde la Fase 4,
+`rechazado` + `motivoRechazo` (el servidor no aceptó el alta al sincronizar). Las cuentas y las reglas
+usan **`vigente` = ni anulado ni rechazado**: lo rechazado no suma horas, no descuenta, no ocupa el
+máximo diario ni cuenta para la secuencia de fichajes, y no se puede anular ni modificar.
 
 ## Cálculos (`Calculos`)
 
@@ -66,7 +74,8 @@ se puede (y los tests verifiquen el mensaje).
 - encabezado: fecha, si es hoy, feriado, horarios del día y desde cuándo está trabajando (turno abierto);
 - `renglones`: `SaldoAnterior`, los `Evento` del día y `SaldoALaFecha` (con el `ResumenDia`);
 - cada `Evento` lleva hora, `TipoRenglon` (Entrada, Retiro, Salida, Recibido), detalle, monto con signo,
-  marcas (anulado, corregido, pendiente) y el fichaje, retiro o pago original.
+  marcas (anulado, corregido, pendiente, rechazado con su motivo) y el fichaje, retiro o pago original.
+  Un fichaje que no es vigente no lleva monto.
 
 Los eventos se ordenan por hora y, a igual hora, Entrada → Retiro → Salida → Recibido (igual que el
 backend). Los montos llevan el signo **del estado de cuenta**: retiros y recibidos en negativo, salidas en
@@ -86,9 +95,11 @@ En `app/src/test/java/com/agendapp/dominio/`:
 | `CalculosTest.kt` | 13 | Mismos casos que `CalculosTests`/`ReglasTests` del backend: tramos, redondeo, feriados, tarifas, saldo, tolerancia |
 | `FichajeTest.kt` | 11 | Control de fichajes nuevos, secuencia, impedimentos para anular |
 | `RetiroTest.kt` | 12 | Máximo diario, precio congelado al modificar, plazo con segundos, búsqueda |
+| `RechazadoTest.kt` | 6 | Lo rechazado no cuenta: horas, retiros, tope diario, secuencia, impedimentos y la hoja |
+| `EstadoSyncTest.kt` | 4 | Textos y color de la franja de sincronización y del detalle |
 
-Más `ApiErrorTest`, `DtosTest` y `FormatoTest` (respuestas reales de la API y formato de pesos):
-**47 tests** en total.
+Más `ApiErrorTest`, `DtosTest`, `SincronizacionDtosTest` y `FormatoTest` (respuestas reales de la API,
+operaciones de la cola y formato de pesos): **62 tests** en total.
 
 Cuando se agrega o cambia una regla, el caso de test se escribe **igual en los dos repositorios** (mismos
 datos, mismo resultado esperado).

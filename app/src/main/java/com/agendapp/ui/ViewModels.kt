@@ -26,7 +26,10 @@ val AppViewModelFactory = viewModelFactory {
     }
     initializer {
         val c = app().container
-        LibretaViewModel(c.catalogoRepository, c.movimientosRepository, c.authRepository)
+        LibretaViewModel(
+            c.catalogoRepository, c.movimientosRepository, c.authRepository,
+            c.sincronizacionRepository, c.programadorSincronizacion,
+        )
     }
 }
 

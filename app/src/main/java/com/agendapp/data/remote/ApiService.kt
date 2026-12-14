@@ -30,6 +30,14 @@ interface ApiService {
     /** El empleado recibe solo los suyos; el encargado, los de todos. */
     @GET("horarios/")
     suspend fun horarios(@Query("desde") desde: String, @Query("hasta") hasta: String): List<HorarioDto>
+
+    /** Sube las operaciones de la cola (en orden). Devuelve el resultado de cada una. */
+    @POST("sync/subir/")
+    suspend fun subir(@Body datos: SubidaRequest): SubidaResponse
+
+    /** Catálogo completo + movimientos propios que cambiaron desde [desde] (null = todos). */
+    @GET("sync/bajar/")
+    suspend fun bajar(@Query("desde") desde: String?): BajadaResponse
 }
 
 /** Se usa aparte (sin autenticador) para renovar el token de acceso. */

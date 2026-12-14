@@ -1,5 +1,6 @@
 package com.agendapp.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -54,9 +55,10 @@ data class HorarioEntity(
     val horaFin: String,
 )
 
-// ---------- Movimientos del empleado (Fase 3) ----------
-// Se generan en el celular con UUID propio. "pendiente" = todavía no se envió al
-// servidor (la sincronización llega en la Fase 4). Fecha "AAAA-MM-DD", hora "HH:MM:SS",
+// ---------- Movimientos del empleado (Fase 3, sincronizados desde la Fase 4) ----------
+// Se generan en el celular con UUID propio. "pendiente" = tiene operaciones en la cola
+// que todavía no aceptó el servidor. "rechazado" = el servidor no aceptó el alta: queda a
+// la vista con "motivoRechazo" pero no cuenta. Fecha "AAAA-MM-DD", hora "HH:MM:SS",
 // momentos (registradoEn, anuladoEn) en ISO con zona horaria.
 
 @Entity(tableName = "fichajes", indices = [Index(value = ["empleadoId", "fecha"])])
@@ -74,6 +76,8 @@ data class FichajeEntity(
     val corregido: Boolean = false,
     val registradoEn: String,
     val pendiente: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val rechazado: Boolean = false,
+    val motivoRechazo: String? = null,
 )
 
 @Entity(tableName = "retiros", indices = [Index(value = ["empleadoId", "fecha"])])
@@ -92,6 +96,8 @@ data class RetiroEntity(
     val corregido: Boolean = false,
     val registradoEn: String,
     val pendiente: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val rechazado: Boolean = false,
+    val motivoRechazo: String? = null,
 )
 
 /** Montos recibidos (los registra el encargado; llegan con la sincronización). */
@@ -105,4 +111,24 @@ data class PagoEntity(
     val tipo: String,                 // LIQUIDACION | ADELANTO
     val descripcion: String,          // "Liquidación del 01/11 al 15/11" / "Adelanto"
     val anulado: Boolean = false,
+)
+
+/**
+ * Cola de operaciones para subir al servidor (Fase 4), en el orden en que se hicieron.
+ * Cada acción del empleado guarda el movimiento y su operación en la misma transacción.
+ * [datos] es el JSON que espera POST /api/sync/subir/ para ese [tipo]; [momento] es cuándo
+ * la hizo el empleado según el reloj del celular (ISO con zona horaria).
+ */
+@Entity(
+    tableName = "operaciones",
+    indices = [Index(value = ["idOperacion"], unique = true), Index(value = ["entidadId"])],
+)
+data class OperacionEntity(
+    @PrimaryKey(autoGenerate = true) val orden: Long = 0,
+    val idOperacion: String,
+    val empleadoId: Int,
+    val tipo: String,                 // FICHAJE_ALTA | FICHAJE_ANULAR | RETIRO_ALTA | RETIRO_MODIFICAR | RETIRO_ANULAR
+    val entidadId: String,            // id del fichaje o retiro
+    val momento: String,
+    val datos: String,
 )

@@ -1,5 +1,6 @@
 package com.agendapp.data.repo
 
+import androidx.room.withTransaction
 import com.agendapp.data.local.AppDatabase
 import com.agendapp.data.local.FeriadoEntity
 import com.agendapp.data.local.FichajeEntity
@@ -9,6 +10,7 @@ import com.agendapp.data.local.ParametroEntity
 import com.agendapp.data.local.ProductoEntity
 import com.agendapp.data.local.RetiroEntity
 import com.agendapp.data.local.TarifaEntity
+import com.agendapp.data.sync.Operaciones
 import com.agendapp.dominio.DatosEmpleado
 import com.agendapp.dominio.Feriado
 import com.agendapp.dominio.Fichaje
@@ -63,9 +65,6 @@ class MovimientosRepository(private val db: AppDatabase) {
         }
     }
 
-    suspend fun pendientes(empleadoId: Int): Int =
-        db.fichajeDao().contarPendientes(empleadoId) + db.retiroDao().contarPendientes(empleadoId)
-
     // ---------- Fichajes del empleado ----------
 
     /** Fichajes del día leídos directo de la base (no del flujo), para controlar al tocar Aceptar. */
@@ -74,7 +73,7 @@ class MovimientosRepository(private val db: AppDatabase) {
 
     suspend fun fichaje(id: String): Fichaje? = db.fichajeDao().porId(id)?.aDominio()
 
-    /** Guarda un fichaje ya controlado. Queda pendiente de sincronizar. */
+    /** Guarda un fichaje ya controlado junto con su operación para subir. Queda pendiente de sincronizar. */
     suspend fun registrarFichaje(
         empleadoId: Int,
         fecha: LocalDate,
@@ -92,14 +91,21 @@ class MovimientosRepository(private val db: AppDatabase) {
             registradoEn = registradoEn.toString(),
             pendiente = true,
         )
-        db.fichajeDao().guardar(entidad)
+        db.withTransaction {
+            db.fichajeDao().guardar(entidad)
+            db.operacionDao().insertar(Operaciones.altaFichaje(entidad))
+        }
         return entidad.aDominio()
     }
 
     /** Anula un fichaje (nunca se borra): queda tachado y pendiente de sincronizar. */
     suspend fun anularFichaje(id: String, ahora: OffsetDateTime) {
-        val actual = db.fichajeDao().porId(id) ?: return
-        db.fichajeDao().guardar(actual.copy(anulado = true, anuladoEn = ahora.toString(), pendiente = true))
+        db.withTransaction {
+            val actual = db.fichajeDao().porId(id) ?: return@withTransaction
+            val anulado = actual.copy(anulado = true, anuladoEn = ahora.toString(), pendiente = true)
+            db.fichajeDao().guardar(anulado)
+            db.operacionDao().insertar(Operaciones.anularFichaje(anulado, ahora.toString()))
+        }
     }
 
     // ---------- Retiros del empleado ----------
@@ -133,7 +139,10 @@ class MovimientosRepository(private val db: AppDatabase) {
             registradoEn = registradoEn.toString(),
             pendiente = true,
         )
-        db.retiroDao().guardar(entidad)
+        db.withTransaction {
+            db.retiroDao().guardar(entidad)
+            db.operacionDao().insertar(Operaciones.altaRetiro(entidad))
+        }
         return entidad.aDominio()
     }
 
@@ -141,27 +150,33 @@ class MovimientosRepository(private val db: AppDatabase) {
      * Cambia producto y/o cantidad de un retiro (mismo id, misma fecha, hora y momento de
      * registro: el plazo se sigue contando desde el alta). Queda pendiente de sincronizar.
      */
-    suspend fun modificarRetiro(id: String, valido: Reglas.ControlRetiro.Valido) {
-        val actual = db.retiroDao().porId(id) ?: return
-        db.retiroDao().guardar(
-            actual.copy(
+    suspend fun modificarRetiro(id: String, valido: Reglas.ControlRetiro.Valido, ahora: OffsetDateTime) {
+        db.withTransaction {
+            val actual = db.retiroDao().porId(id) ?: return@withTransaction
+            val modificado = actual.copy(
                 productoId = valido.producto.id,
                 productoNombre = valido.producto.nombre,
                 cantidad = valido.cantidad,
                 precioCosto = valido.precioCosto,
                 pendiente = true,
             )
-        )
+            db.retiroDao().guardar(modificado)
+            db.operacionDao().insertar(Operaciones.modificarRetiro(modificado, ahora.toString()))
+        }
     }
 
     /** Anula un retiro (nunca se borra): queda tachado y pendiente de sincronizar. */
     suspend fun anularRetiro(id: String, ahora: OffsetDateTime) {
-        val actual = db.retiroDao().porId(id) ?: return
-        db.retiroDao().guardar(actual.copy(anulado = true, anuladoEn = ahora.toString(), pendiente = true))
+        db.withTransaction {
+            val actual = db.retiroDao().porId(id) ?: return@withTransaction
+            val anulado = actual.copy(anulado = true, anuladoEn = ahora.toString(), pendiente = true)
+            db.retiroDao().guardar(anulado)
+            db.operacionDao().insertar(Operaciones.anularRetiro(anulado, ahora.toString()))
+        }
     }
 
     // ---------- Datos de ejemplo (solo para probar en debug) ----------
-    // Usan ids "demo-..." y no quedan pendientes: la sincronización (Fase 4) no los envía.
+    // Usan ids "demo-..." y no quedan pendientes ni encolados: la sincronización no los envía.
 
     suspend fun cargarEjemplo(empleadoId: Int, hoy: LocalDate = LocalDate.now()) {
         borrarEjemplo()
@@ -233,12 +248,14 @@ fun FichajeEntity.aDominio() = Fichaje(
     tipo = if (tipo == "SALIDA") TipoFichaje.SALIDA else TipoFichaje.ENTRADA,
     motivo = motivo, fueraDeTolerancia = fueraDeTolerancia, anulado = anulado, corregido = corregido,
     origen = origen, registradoEn = momento(registradoEn), pendiente = pendiente,
+    rechazado = rechazado, motivoRechazo = motivoRechazo,
 )
 
 fun RetiroEntity.aDominio() = Retiro(
     id = id, fecha = LocalDate.parse(fecha), hora = LocalTime.parse(hora), productoId = productoId,
     productoNombre = productoNombre, cantidad = cantidad, precioCosto = precioCosto, anulado = anulado,
     corregido = corregido, origen = origen, registradoEn = momento(registradoEn), pendiente = pendiente,
+    rechazado = rechazado, motivoRechazo = motivoRechazo,
 )
 
 fun PagoEntity.aDominio() = Pago(

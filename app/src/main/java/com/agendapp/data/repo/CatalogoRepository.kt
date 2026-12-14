@@ -8,6 +8,11 @@ import com.agendapp.data.local.ParametroEntity
 import com.agendapp.data.local.ProductoEntity
 import com.agendapp.data.local.TarifaEntity
 import com.agendapp.data.remote.ApiService
+import com.agendapp.data.remote.FeriadoDto
+import com.agendapp.data.remote.HorarioDto
+import com.agendapp.data.remote.ParametroDto
+import com.agendapp.data.remote.ProductoDto
+import com.agendapp.data.remote.TarifaDto
 import com.agendapp.data.remote.Resultado
 import com.agendapp.data.remote.llamarApi
 import com.agendapp.data.session.SessionStore
@@ -18,6 +23,7 @@ import java.time.OffsetDateTime
 /**
  * Descarga del servidor el catálogo y la configuración que la app necesita para
  * funcionar sin conexión, y los guarda en Room reemplazando lo anterior.
+ * El empleado los recibe con la sincronización (Fase 4); [descargar] lo usa el encargado.
  */
 class CatalogoRepository(
     private val api: ApiService,
@@ -51,37 +57,50 @@ class CatalogoRepository(
         if (resultado is Resultado.Error) return resultado
         val d = (resultado as Resultado.Exito).valor
 
-        db.withTransaction {
-            db.productoDao().borrarTodo()
-            db.productoDao().insertar(d.productos.map {
-                ProductoEntity(it.id, it.nombre, it.precioCosto, it.maxDiario, it.activo, it.actualizado, it.codigoBarra)
-            })
-            db.parametroDao().borrarTodo()
-            db.parametroDao().insertar(d.parametros.map {
-                ParametroEntity(it.clave, it.descripcion, it.valor, it.actualizado)
-            })
-            db.feriadoDao().borrarTodo()
-            db.feriadoDao().insertar(d.feriados.map {
-                FeriadoEntity(it.id, it.fecha, it.descripcion, it.multiplicador)
-            })
-            db.tarifaDao().borrarTodo()
-            db.tarifaDao().insertar(d.tarifas.map {
-                TarifaEntity(it.id, it.empleado, it.empleadoNombre, it.monto, it.vigenteDesde)
-            })
-            db.horarioDao().borrarTodo()
-            db.horarioDao().insertar(d.horarios.map {
-                HorarioEntity(it.id, it.empleado, it.empleadoNombre, it.fecha, it.horaInicio, it.horaFin)
-            })
-        }
+        db.withTransaction { guardar(d.productos, d.parametros, d.feriados, d.tarifas, d.horarios) }
         sesion.marcarDescarga(OffsetDateTime.now().toString())
         return Resultado.Exito(Unit)
     }
 
+    /**
+     * Reemplaza el catálogo guardado por el que mandó el servidor (completo, así se
+     * reflejan también las bajas). Lo usa también la sincronización: llamar dentro de una
+     * transacción.
+     */
+    suspend fun guardar(
+        productos: List<ProductoDto>,
+        parametros: List<ParametroDto>,
+        feriados: List<FeriadoDto>,
+        tarifas: List<TarifaDto>,
+        horarios: List<HorarioDto>,
+    ) {
+        db.productoDao().borrarTodo()
+        db.productoDao().insertar(productos.map {
+            ProductoEntity(it.id, it.nombre, it.precioCosto, it.maxDiario, it.activo, it.actualizado, it.codigoBarra)
+        })
+        db.parametroDao().borrarTodo()
+        db.parametroDao().insertar(parametros.map {
+            ParametroEntity(it.clave, it.descripcion, it.valor, it.actualizado)
+        })
+        db.feriadoDao().borrarTodo()
+        db.feriadoDao().insertar(feriados.map {
+            FeriadoEntity(it.id, it.fecha, it.descripcion, it.multiplicador)
+        })
+        db.tarifaDao().borrarTodo()
+        db.tarifaDao().insertar(tarifas.map {
+            TarifaEntity(it.id, it.empleado, it.empleadoNombre, it.monto, it.vigenteDesde)
+        })
+        db.horarioDao().borrarTodo()
+        db.horarioDao().insertar(horarios.map {
+            HorarioEntity(it.id, it.empleado, it.empleadoNombre, it.fecha, it.horaInicio, it.horaFin)
+        })
+    }
+
     private data class Descarga(
-        val productos: List<com.agendapp.data.remote.ProductoDto>,
-        val parametros: List<com.agendapp.data.remote.ParametroDto>,
-        val feriados: List<com.agendapp.data.remote.FeriadoDto>,
-        val tarifas: List<com.agendapp.data.remote.TarifaDto>,
-        val horarios: List<com.agendapp.data.remote.HorarioDto>,
+        val productos: List<ProductoDto>,
+        val parametros: List<ParametroDto>,
+        val feriados: List<FeriadoDto>,
+        val tarifas: List<TarifaDto>,
+        val horarios: List<HorarioDto>,
     )
 }

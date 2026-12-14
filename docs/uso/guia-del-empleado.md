@@ -14,21 +14,24 @@ contraseña mientras la escribís.
 
 <img src="img/01-login.png" width="300" alt="Pantalla de ingreso">
 
-La primera vez necesitás internet: la app descarga tus horarios, tu tarifa y la lista de productos.
-Después funciona sin conexión.
+La primera vez necesitás internet: la app descarga tus horarios, tu tarifa, la lista de productos y lo
+que ya tenías registrado. Después funciona sin conexión.
 
 ---
 
 ## 2. Tu libreta
 
 Cada día es una **hoja**. Arriba ves la fecha, tu horario de ese día y, si estás trabajando, desde qué hora.
+Debajo de la barra azul, una franja te dice si lo que registraste ya llegó al servidor (ver
+[Enviar al servidor](#7-enviar-al-servidor-sincronización)).
 
 <img src="img/02-hoja-hoy.png" width="300" alt="La hoja de hoy">
 
 - **Deslizá hacia la izquierda** para ir a los días siguientes, y **hacia la derecha** para ver los anteriores.
 - El **calendario** de arriba te lleva a cualquier fecha.
 - Si no estás en la hoja de hoy, el botón **Hoy** te trae de vuelta.
-- El botón de **actualizar** (la flecha circular) descarga los datos nuevos (por ejemplo, si cambió tu horario).
+- El botón de **actualizar** (la flecha circular) envía lo que tengas pendiente y trae lo nuevo: cambios de
+  horario, correcciones del encargado, adelantos y pagos.
 
 ### Cómo se lee una hoja
 
@@ -46,7 +49,9 @@ Además:
 
 - Un renglón **tachado** está anulado: no suma ni resta.
 - Un **lápiz rojo** en el margen indica que el encargado lo cargó o lo corrigió.
-- Un **puntito gris** en el margen indica que todavía no se envió al servidor (ver [Sin internet](#7-sin-internet)).
+- Un **puntito gris** en el margen indica que todavía no se envió al servidor.
+- Un renglón **rojo y tachado**, con un **triángulo** en el margen, es algo que el servidor no aceptó: no
+  suma ni resta (ver [Si el servidor no acepta algo](#si-el-servidor-no-acepta-algo)).
 
 Tocá cualquier renglón para ver el detalle. Si tocás **Saldo a la fecha**, ves el resumen del día: horas
 trabajadas, ganado, productos, recibido y saldo.
@@ -131,20 +136,72 @@ el producto o la cantidad) o **Anular**. No hace falta justificar.
 
 ---
 
-## 7. Sin internet
+## 7. Enviar al servidor (sincronización)
 
-Podés usar la app **sin conexión**: fichar, retirar y anular se guardan en el celular. Lo que todavía no
-llegó al servidor tiene un **puntito gris** en el margen y su detalle dice "Pendiente de sincronizar".
+Podés usar la app **sin conexión**: fichar, retirar y anular se guardan en el celular. Cuando hay
+internet, la app **envía sola** lo que registraste y **trae** lo nuevo del servidor:
 
-> El envío automático al servidor se está terminando (próxima versión). Mientras tanto todo queda guardado
-> en tu celular y no se pierde.
+- apenas registrás algo, si hay conexión;
+- cuando vuelve la conexión, si no la había;
+- cada 15 minutos más o menos, aunque no toques nada;
+- al abrir la app y cuando tocás **actualizar**.
+
+Lo que cargue o corrija el encargado (un fichaje, un adelanto, un pago) te llega en la próxima de esas;
+si lo querés ver ya, tocá **actualizar**.
+
+### La franja de estado
+
+Debajo de la barra azul siempre ves cómo está la sincronización:
+
+<img src="img/14-estados-sincronizacion.png" width="360" alt="Estados de la franja de sincronización">
+
+| Punto | Qué significa |
+|---|---|
+| Verde · "Sincronizado 16:02" | Todo lo que registraste ya está en el servidor |
+| Ámbar · "2 sin enviar" o "Sincronizando…" | Hay cosas por enviar o se están enviando: no hace falta hacer nada |
+| Rojo · "Sin conexión" o "Error al sincronizar" | No se pudo enviar. Queda guardado y se reintenta solo |
+
+Tocá la franja para ver el detalle (cuántos movimientos faltan, cuándo fue la última vez y qué pasó) y,
+si querés, **Sincronizar ahora**.
+
+<img src="img/15-detalle-sincronizacion.png" width="300" alt="Detalle de la sincronización">
+
+Lo que todavía no llegó al servidor tiene un **puntito gris** en el margen y su detalle dice "Pendiente de
+sincronizar". Mientras tanto el encargado no lo ve, pero no se pierde.
+
+> Si el reloj del celular está mal, el servidor guarda la hora correcta y tu hoja se actualiza con ella.
+> El encargado recibe un aviso.
+
+### Si el servidor no acepta algo
+
+A veces algo que registraste sin conexión ya no se puede aceptar cuando llega al servidor. Por ejemplo,
+si mientras tanto el encargado bajó el máximo diario de un producto, o cargó un fichaje tuyo posterior al
+que anulaste. En ese caso aparece un aviso que queda hasta que tocás **Entendido**:
+
+<img src="img/18-aviso-rechazos.png" width="300" alt="Aviso de cambios no aceptados">
+
+- Si era un **fichaje o retiro nuevo**, queda en la hoja **en rojo y tachado**, con un triángulo en el
+  margen. **No cuenta** en tu saldo. Tocalo para ver el motivo.
+- Si era una **anulación o modificación**, el renglón vuelve a como está en el servidor (por ejemplo, la
+  entrada que habías anulado vuelve a contar).
+
+<img src="img/16-renglon-rechazado.png" width="300" alt="Renglón rechazado en rojo"> <img src="img/17-detalle-rechazado.png" width="300" alt="Detalle con el motivo del rechazo">
+
+Si creés que es un error, consultalo con el encargado: él puede cargarlo o corregirlo.
 
 ---
 
 ## 8. Cerrar sesión
 
-Menú **⋮ → Cerrar sesión**. Si tenés movimientos sin enviar, la app te avisa: quedan guardados en el
-celular y se envían cuando vuelvas a ingresar.
+Menú **⋮ → Cerrar sesión**. Si tenés movimientos sin enviar, la app te avisa y te deja elegir:
+
+<img src="img/19-cerrar-sesion-pendientes.png" width="300" alt="Cerrar sesión con movimientos sin enviar">
+
+- **Enviar y salir:** los envía y cierra la sesión. Si no hay conexión o el servidor rechaza algo, te lo
+  dice y no sale.
+- **Salir igual:** quedan guardados en el celular y se envían cuando vuelvas a ingresar **con tu
+  usuario**. Mientras tanto el encargado no los ve.
+- **Cancelar:** no cierra la sesión.
 
 ---
 
@@ -164,3 +221,12 @@ ese día no tenías horario asignado.
 
 **¿Qué es el saldo negativo?** Que retiraste más de lo que ganaste: se descuenta de lo próximo que
 cobres.
+
+**El encargado me cargó algo y no lo veo.** Tocá **actualizar** (la flecha circular). Igual llega solo en
+unos minutos si hay conexión.
+
+**Un renglón está en rojo y tachado.** El servidor no lo aceptó: tocalo para ver el motivo. No cuenta en
+tu saldo.
+
+**La franja dice "sin conexión".** No pasa nada: lo que registres queda guardado y se envía solo cuando
+vuelva internet.

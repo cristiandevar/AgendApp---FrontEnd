@@ -1,9 +1,11 @@
 package com.agendapp.ui.libreta
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -77,6 +79,8 @@ private const val TOTAL_PAGINAS = 100_000
 fun LibretaScreen(usuario: Usuario, vm: LibretaViewModel = viewModel(factory = AppViewModelFactory)) {
     val datos by vm.datos.collectAsStateWithLifecycle()
     val descarga by vm.descarga.collectAsStateWithLifecycle()
+    val estadoSync by vm.estadoSync.collectAsStateWithLifecycle()
+    val rechazos by vm.rechazos.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val alcance = rememberCoroutineScope()
     val hoy = remember { LocalDate.now() }
@@ -86,6 +90,9 @@ fun LibretaScreen(usuario: Usuario, vm: LibretaViewModel = viewModel(factory = A
     var calendarioAbierto by rememberSaveable { mutableStateOf(false) }
     var confirmarSalida by rememberSaveable { mutableStateOf(false) }
     var pendientesAlSalir by remember { mutableStateOf(0) }
+    var enviandoAlSalir by remember { mutableStateOf(false) }
+    var problemaAlSalir by remember { mutableStateOf<String?>(null) }
+    var detalleSyncAbierto by remember { mutableStateOf(false) }
     var renglonElegido by remember { mutableStateOf<Renglon?>(null) }
     var menuAgregar by remember { mutableStateOf(false) }
     var fichajeAbierto by rememberSaveable { mutableStateOf(false) }
@@ -112,66 +119,70 @@ fun LibretaScreen(usuario: Usuario, vm: LibretaViewModel = viewModel(factory = A
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("AgendApp")
-                        Text(
-                            usuario.nombreCompleto,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { calendarioAbierto = true }) {
-                        Icon(Icons.Filled.DateRange, contentDescription = "Ir a una fecha")
-                    }
-                    if (descarga.descargando) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.padding(12.dp).size(24.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        IconButton(onClick = vm::actualizar) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Actualizar datos")
-                        }
-                    }
-                    Box {
-                        IconButton(onClick = { menuAbierto = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "Más opciones")
-                        }
-                        DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
-                            if (BuildConfig.DEBUG) {
-                                DropdownMenuItem(
-                                    text = { Text("Cargar datos de ejemplo") },
-                                    onClick = { menuAbierto = false; vm.cargarEjemplo() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Borrar datos de ejemplo") },
-                                    onClick = { menuAbierto = false; vm.borrarEjemplo() },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text("Cerrar sesión") },
-                                onClick = {
-                                    menuAbierto = false
-                                    alcance.launch {
-                                        pendientesAlSalir = vm.pendientes()
-                                        confirmarSalida = true
-                                    }
-                                },
+            Column {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("AgendApp")
+                            Text(
+                                usuario.nombreCompleto,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
                             )
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            )
+                    },
+                    actions = {
+                        IconButton(onClick = { calendarioAbierto = true }) {
+                            Icon(Icons.Filled.DateRange, contentDescription = "Ir a una fecha")
+                        }
+                        if (descarga.descargando) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.padding(12.dp).size(24.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        } else {
+                            IconButton(onClick = vm::actualizar) {
+                                Icon(Icons.Filled.Refresh, contentDescription = "Actualizar datos")
+                            }
+                        }
+                        Box {
+                            IconButton(onClick = { menuAbierto = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "Más opciones")
+                            }
+                            DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
+                                if (BuildConfig.DEBUG) {
+                                    DropdownMenuItem(
+                                        text = { Text("Cargar datos de ejemplo") },
+                                        onClick = { menuAbierto = false; vm.cargarEjemplo() },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Borrar datos de ejemplo") },
+                                        onClick = { menuAbierto = false; vm.borrarEjemplo() },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Cerrar sesión") },
+                                    onClick = {
+                                        menuAbierto = false
+                                        alcance.launch {
+                                            pendientesAlSalir = vm.pendientes()
+                                            problemaAlSalir = null
+                                            confirmarSalida = true
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                        actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                )
+                BarraSincronizacion(estadoSync, alTocar = { detalleSyncAbierto = true })
+            }
         },
         floatingActionButton = {
             // En la hoja de hoy, el botón (+); en los demás días, volver a hoy.
@@ -310,24 +321,92 @@ fun LibretaScreen(usuario: Usuario, vm: LibretaViewModel = viewModel(factory = A
         }
     }
 
+    if (detalleSyncAbierto) {
+        DialogoSincronizacion(
+            estado = estadoSync,
+            alSincronizar = { detalleSyncAbierto = false; vm.actualizar() },
+            alCerrar = { detalleSyncAbierto = false },
+        )
+    }
+
+    if (rechazos.isNotEmpty()) {
+        DialogoRechazos(rechazos, alCerrar = vm::rechazosVistos)
+    }
+
     if (confirmarSalida) {
         AlertDialog(
-            onDismissRequest = { confirmarSalida = false },
+            onDismissRequest = { if (!enviandoAlSalir) confirmarSalida = false },
             title = { Text("Cerrar sesión") },
             text = {
-                Text(
-                    if (pendientesAlSalir > 0)
-                        "Tenés $pendientesAlSalir movimientos sin sincronizar. Quedan guardados en este celular y se envían cuando vuelvas a ingresar. ¿Querés salir?"
-                    else "¿Querés cerrar la sesión?"
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pendientesAlSalir == 0) {
+                        Text("¿Querés cerrar la sesión?")
+                    } else {
+                        Text(
+                            if (pendientesAlSalir == 1) "Tenés 1 movimiento que todavía no llegó al servidor."
+                            else "Tenés $pendientesAlSalir movimientos que todavía no llegaron al servidor."
+                        )
+                        Text(
+                            "Si salís igual, quedan guardados en este celular y se envían cuando vuelvas " +
+                                "a ingresar con tu usuario. Mientras tanto, el encargado no los ve.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (enviandoAlSalir) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text("Enviando…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    problemaAlSalir?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmarSalida = false
-                    vm.cerrarSesion()
-                }) { Text("Salir") }
+                if (pendientesAlSalir == 0) {
+                    TextButton(onClick = {
+                        confirmarSalida = false
+                        vm.cerrarSesion()
+                    }) { Text("Salir") }
+                } else {
+                    Row {
+                        TextButton(
+                            enabled = !enviandoAlSalir,
+                            onClick = {
+                                confirmarSalida = false
+                                vm.cerrarSesion()
+                            },
+                        ) { Text("Salir igual") }
+                        TextButton(
+                            enabled = !enviandoAlSalir,
+                            onClick = {
+                                enviandoAlSalir = true
+                                problemaAlSalir = null
+                                alcance.launch {
+                                    val problema = vm.enviarAntesDeSalir()
+                                    enviandoAlSalir = false
+                                    when {
+                                        problema == null -> {
+                                            confirmarSalida = false
+                                            vm.cerrarSesion()
+                                        }
+                                        // Hubo rechazos: se cierra este aviso y queda a la vista el de rechazos.
+                                        vm.rechazos.value.isNotEmpty() -> confirmarSalida = false
+                                        else -> {
+                                            pendientesAlSalir = vm.pendientes()
+                                            problemaAlSalir = problema
+                                        }
+                                    }
+                                }
+                            },
+                        ) { Text("Enviar y salir") }
+                    }
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Cancelar") } },
+            dismissButton = {
+                TextButton(enabled = !enviandoAlSalir, onClick = { confirmarSalida = false }) { Text("Cancelar") }
+            },
         )
     }
 }

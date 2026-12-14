@@ -48,6 +48,7 @@ class SessionStore(private val context: Context) {
         val MODALIDAD = stringPreferencesKey("modalidad_liquidacion")
         val FECHA_ALTA = stringPreferencesKey("fecha_alta")
         val ULTIMA_DESCARGA = stringPreferencesKey("ultima_descarga")
+        val MARCA_SYNC = stringPreferencesKey("marca_sync")
     }
 
     private val datos get() = context.sesionDataStore.data
@@ -98,6 +99,13 @@ class SessionStore(private val context: Context) {
 
     suspend fun marcarDescarga(momentoIso: String) {
         context.sesionDataStore.edit { it[Claves.ULTIMA_DESCARGA] = momentoIso }
+    }
+
+    /** `marca` de la última bajada (/api/sync/bajar/), o null si nunca se bajó. */
+    suspend fun marcaSync(): String? = datos.first()[Claves.MARCA_SYNC]
+
+    suspend fun guardarMarcaSync(marca: String) {
+        context.sesionDataStore.edit { it[Claves.MARCA_SYNC] = marca }
     }
 
     suspend fun cerrarSesion() {
